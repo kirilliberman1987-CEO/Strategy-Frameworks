@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<!-- saved from url=(0155)file:///C:/Users/Admin/Downloads/%D0%9E%D1%87%D0%B5%D1%80%D0%B5%D0%B4%D1%8C%20%D0%BF%D1%80%D0%B8%D0%BE%D1%80%D0%B8%D1%82%D0%B5%D1%82%D0%BE%D0%B2%20(2).html -->
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Очередь приоритетов</title>
+<meta name="claude:search" content="Веб-система приоритезации задач продакт-менеджера. Задачи оцениваются по редактируемым критериям и автоматически встают в очередь по баллу. Похоже на RICE или WSJF backlog с настраиваемой формулой.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="./Очередь приоритетов_files/css2">
+<style>
+/* layout: header + tabs; queue as ranked rows; side panel for scoring */
+:root{--bg:#f3f5f8;--card:#fff;--fg:#16202e;--mute:#5d6a7e;--line:#dbe1ea;--accent:#2747d9;--on:#fff;--soft:#e9edfc;--hot:#c0341d;--hotsoft:#fdecea;--ok:#17734a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e131b;--card:#171e29;--fg:#e8edf5;--mute:#98a5b9;--line:#2a3444;--accent:#8aa0ff;--on:#0e131b;--soft:#202a4a;--hot:#ff8a75;--hotsoft:#3a1f1d;--ok:#62cf9e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e131b;--card:#171e29;--fg:#e8edf5;--mute:#98a5b9;--line:#2a3444;--accent:#8aa0ff;--on:#0e131b;--soft:#202a4a;--hot:#ff8a75;--hotsoft:#3a1f1d;--ok:#62cf9e;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 "Golos Text",system-ui,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding-block:24px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+#sysname{font:700 24px "Golos Text",system-ui,sans-serif;background:none;border:1px solid transparent;border-radius:6px;color:var(--fg);padding:2px 6px;margin-left:-7px;flex:1;min-width:0}
+#sysname:hover{border-color:var(--line)}
+#sync{color:var(--mute);font-size:12px;width:100%}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 9px;max-width:100%}
+textarea{width:100%;resize:vertical}
+button{font:inherit;font-weight:500;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:7px 13px}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button.del{color:var(--hot)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:18px 0 16px;overflow-x:auto}
+nav button{border:0;background:none;border-radius:0;border-bottom:2px solid transparent;color:var(--mute);white-space:nowrap}
+nav button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--accent)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.bar input{flex:1;min-width:180px}
+.row{display:grid;grid-template-columns:48px minmax(0,1fr) 150px auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+.row.hot{border-color:var(--hot);background:var(--hotsoft)}
+.row.new{box-shadow:0 0 0 2px var(--accent)}
+.rank{font:700 20px "JetBrains Mono",monospace;color:var(--mute)}
+.row h3{margin:0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--mute);font-size:12px;margin-top:4px}
+.tag{color:var(--hot);font-weight:600}.warn{color:var(--accent)}
+.score b{font:700 22px "JetBrains Mono",monospace}
+.meter{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin:3px 0}.meter i{display:block;height:100%;background:var(--accent)}
+.score small{color:var(--mute);font-family:"JetBrains Mono",monospace;font-size:11px}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.empty{text-align:center;color:var(--mute);padding:40px;border:1px dashed var(--line);border-radius:10px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.panel h2{font-size:15px;margin:0 0 10px}
+.crit{display:grid;grid-template-columns:auto minmax(0,1.2fr) minmax(0,2fr) 150px 140px 70px auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.crit>input,.crit>select{width:100%}.crit input[type=checkbox]{width:18px;height:18px}
+.head{font-size:12px;color:var(--mute);border:0}
+.line{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:center}.line>input[type=text]{flex:1;min-width:140px}
+.hint{color:var(--mute);margin:6px 0;max-width:70ch}
+code,#formula{font-family:"JetBrains Mono",monospace}#formula{width:100%;font-size:16px}
+#err{color:var(--hot);min-height:20px}
+dialog{border:0;padding:0;margin:0 0 0 auto;height:100%;max-height:100%;width:min(600px,100%);max-width:100%;background:var(--bg);color:var(--fg)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+.dbody{padding:18px 18px 0;display:flex;flex-direction:column;gap:10px}
+.dbody label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sc{border-top:1px solid var(--line);padding:9px 0}.sc p{margin:0 0 6px;color:var(--mute);font-size:12px}
+.sc.miss{border-left:3px solid var(--hot);padding-left:9px;background:var(--hotsoft)}.req{color:var(--hot)}
+.seg{display:flex;gap:4px}.seg button{flex:1;padding:5px}.seg button[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.foot{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);margin:0 -18px;padding:12px 18px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.foot #preview{flex:1;min-width:170px}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:8px;z-index:20;max-width:90%}
+@media(max-width:760px){
+.row{grid-template-columns:36px minmax(0,1fr)}.score,.acts{grid-column:2}
+.crit{grid-template-columns:auto minmax(0,1fr)}.crit>*:not(:first-child){grid-column:2}.head{display:none}.two{grid-template-columns:1fr}}
+</style>
+<div class="wrap">
+<header>
+<input id="sysname" aria-label="Название системы">
+<button class="pri" id="add">+ Новая задача</button>
+<div id="sync">Данные сохраняются только в этом браузере</div>
+</header>
+<nav role="tablist">
+<button role="tab" data-tab="queue" aria-selected="true">Очередь задач</button>
+<button role="tab" data-tab="crit" aria-selected="false">Критерии</button>
+<button role="tab" data-tab="set" aria-selected="false">Формула и справочники</button>
+</nav>
+<main id="view"><div class="bar"><input id="q" placeholder="Поиск по названию или ответственному" value="">
+  <select id="st" aria-label="Статус"><option value="open" selected="">Активная очередь</option><option value="new">Новая</option><option value="wip">В работе</option><option value="done">Готово</option></select></div><div id="list"><article class="row new">
+ <div class="rank">1</div>
+ <div><h3>Пример: экспорт отчётов в Excel</h3><div class="meta"></div></div>
+ <div class="score"><b>48.1</b><div class="meter"><i style="width:100%"></i></div><small>V 2.4 · K 1.00 · C 1.0</small></div>
+ <div class="acts"><select data-status="ex2" aria-label="Статус задачи"><option value="new" selected="">Новая</option><option value="wip">В работе</option><option value="done">Готово</option></select><button data-edit="ex2">Изменить</button></div></article><article class="row">
+ <div class="rank">2</div>
+ <div><h3>Пример: ошибка в расчёте счетов</h3><div class="meta"></div></div>
+ <div class="score"><b>41.5</b><div class="meter"><i style="width:86.35863586358636%"></i></div><small>V 3.7 · K 1.00 · C 1.8</small></div>
+ <div class="acts"><select data-status="ex3" aria-label="Статус задачи"><option value="new">Новая</option><option value="wip" selected="">В работе</option><option value="done">Готово</option></select><button data-edit="ex3">Изменить</button></div></article><article class="row">
+ <div class="rank">3</div>
+ <div><h3>Пример: SSO для корпоративных клиентов</h3><div class="meta"></div></div>
+ <div class="score"><b>22.6</b><div class="meter"><i style="width:46.95898161244696%"></i></div><small>V 4.0 · K 0.80 · C 2.8</small></div>
+ <div class="acts"><select data-status="ex1" aria-label="Статус задачи"><option value="new" selected="">Новая</option><option value="wip">В работе</option><option value="done">Готово</option></select><button data-edit="ex1">Изменить</button></div></article><article class="row">
+ <div class="rank">4</div>
+ <div><h3>Пример: онбординг для новых пользователей</h3><div class="meta"></div></div>
+ <div class="score"><b>20.6</b><div class="meter"><i style="width:42.772277227722775%"></i></div><small>V 3.2 · K 0.80 · C 2.5</small></div>
+ <div class="acts"><select data-status="ex4" aria-label="Статус задачи"><option value="new" selected="">Новая</option><option value="wip">В работе</option><option value="done">Готово</option></select><button data-edit="ex4">Изменить</button></div></article><article class="row">
+ <div class="rank">5</div>
+ <div><h3>Пример: тёмная тема интерфейса</h3><div class="meta"></div></div>
+ <div class="score"><b>10.6</b><div class="meter"><i style="width:22.015142690739662%"></i></div><small>V 1.5 · K 0.60 · C 1.7</small></div>
+ <div class="acts"><select data-status="ex5" aria-label="Статус задачи"><option value="new" selected="">Новая</option><option value="wip">В работе</option><option value="done">Готово</option></select><button data-edit="ex5">Изменить</button></div></article><article class="row">
+ <div class="rank">6</div>
+ <div><h3>Пример - отчетность</h3><div class="meta"></div></div>
+ <div class="score"><b>5.4</b><div class="meter"><i style="width:11.18229470005824%"></i></div><small>V 2.3 · K 0.20 · C 1.7</small></div>
+ <div class="acts"><select data-status="mxrerm5h085p" aria-label="Статус задачи"><option value="new" selected="">Новая</option><option value="wip">В работе</option><option value="done">Готово</option></select><button data-edit="mxrerm5h085p">Изменить</button></div></article></div></main>
+</div>
+<dialog id="dlg" aria-label="Задача"><div class="dbody"><h2 style="margin:0">Задача</h2>
+ <label class="f">Название<input data-f="title" value="Пример: экспорт отчётов в Excel"></label>
+ <label class="f">Описание<textarea data-f="desc" rows="3">Демонстрационная задача, можно удалить</textarea></label>
+ <div class="two"><label class="f">Ответственный<input data-f="owner" value=""></label><label class="f">Срок<input type="date" data-f="due" value=""></label>
+ <label class="f">Статус<select data-f="status"><option value="new" selected="">Новая</option><option value="wip">В работе</option><option value="done">Готово</option></select></label>
+ <label class="f">Обход очереди<select data-f="bypass"><option value="" selected="">Нет</option><option value="bug">Критический баг</option><option value="sec">Безопасность</option><option value="law">Юридическое требование</option></select></label></div>
+ <p class="hint">Оцените задачу по всем критериям <span class="req">*</span>. Без этого добавить её нельзя.</p>
+ <div><h3>Ценность для бизнеса</h3><div class="sc"><strong>Влияние на выручку <span class="req">*</span></strong><p>5 = прямой рост продаж, upsell или расширения</p><div class="seg" role="group" aria-label="Влияние на выручку"><button type="button" data-s="rev" data-n="1" aria-pressed="false">1</button><button type="button" data-s="rev" data-n="2" aria-pressed="true">2</button><button type="button" data-s="rev" data-n="3" aria-pressed="false">3</button><button type="button" data-s="rev" data-n="4" aria-pressed="false">4</button><button type="button" data-s="rev" data-n="5" aria-pressed="false">5</button></div></div><div class="sc"><strong>Удержание клиентов <span class="req">*</span></strong><p>5 = заметно снижает отток, влияет на NRR</p><div class="seg" role="group" aria-label="Удержание клиентов"><button type="button" data-s="ret" data-n="1" aria-pressed="false">1</button><button type="button" data-s="ret" data-n="2" aria-pressed="false">2</button><button type="button" data-s="ret" data-n="3" aria-pressed="true">3</button><button type="button" data-s="ret" data-n="4" aria-pressed="false">4</button><button type="button" data-s="ret" data-n="5" aria-pressed="false">5</button></div></div><div class="sc"><strong>Экономия затрат <span class="req">*</span></strong><p>5 = сильно разгружает поддержку и команду</p><div class="seg" role="group" aria-label="Экономия затрат"><button type="button" data-s="sav" data-n="1" aria-pressed="false">1</button><button type="button" data-s="sav" data-n="2" aria-pressed="false">2</button><button type="button" data-s="sav" data-n="3" aria-pressed="true">3</button><button type="button" data-s="sav" data-n="4" aria-pressed="false">4</button><button type="button" data-s="sav" data-n="5" aria-pressed="false">5</button></div></div><div class="sc"><strong>Стратегическое соответствие <span class="req">*</span></strong><p>5 = напрямую двигает OKR квартала</p><div class="seg" role="group" aria-label="Стратегическое соответствие"><button type="button" data-s="str" data-n="1" aria-pressed="false">1</button><button type="button" data-s="str" data-n="2" aria-pressed="true">2</button><button type="button" data-s="str" data-n="3" aria-pressed="false">3</button><button type="button" data-s="str" data-n="4" aria-pressed="false">4</button><button type="button" data-s="str" data-n="5" aria-pressed="false">5</button></div></div><h3>Ценность для пользователя</h3><div class="sc"><strong>Охват (Reach) <span class="req">*</span></strong><p>5 = затронет большинство клиентов</p><div class="seg" role="group" aria-label="Охват (Reach)"><button type="button" data-s="rch" data-n="1" aria-pressed="false">1</button><button type="button" data-s="rch" data-n="2" aria-pressed="false">2</button><button type="button" data-s="rch" data-n="3" aria-pressed="false">3</button><button type="button" data-s="rch" data-n="4" aria-pressed="true">4</button><button type="button" data-s="rch" data-n="5" aria-pressed="false">5</button></div></div><div class="sc"><strong>Сила проблемы <span class="req">*</span></strong><p>1 = приятно иметь, 5 = критичный блокер</p><div class="seg" role="group" aria-label="Сила проблемы"><button type="button" data-s="pain" data-n="1" aria-pressed="false">1</button><button type="button" data-s="pain" data-n="2" aria-pressed="false">2</button><button type="button" data-s="pain" data-n="3" aria-pressed="true">3</button><button type="button" data-s="pain" data-n="4" aria-pressed="false">4</button><button type="button" data-s="pain" data-n="5" aria-pressed="false">5</button></div></div><div class="sc"><strong>Частота спроса <span class="req">*</span></strong><p>5 = просят постоянно и из разных источников</p><div class="seg" role="group" aria-label="Частота спроса"><button type="button" data-s="freq" data-n="1" aria-pressed="false">1</button><button type="button" data-s="freq" data-n="2" aria-pressed="false">2</button><button type="button" data-s="freq" data-n="3" aria-pressed="false">3</button><button type="button" data-s="freq" data-n="4" aria-pressed="true">4</button><button type="button" data-s="freq" data-n="5" aria-pressed="false">5</button></div></div><div class="sc"><strong>Значимость клиентов <span class="req">*</span></strong><p>5 = за запросом крупная доля выручки</p><div class="seg" role="group" aria-label="Значимость клиентов"><button type="button" data-s="seg" data-n="1" aria-pressed="false">1</button><button type="button" data-s="seg" data-n="2" aria-pressed="false">2</button><button type="button" data-s="seg" data-n="3" aria-pressed="true">3</button><button type="button" data-s="seg" data-n="4" aria-pressed="false">4</button><button type="button" data-s="seg" data-n="5" aria-pressed="false">5</button></div></div><h3>Срочность</h3><div class="sc"><strong>Стоимость задержки <span class="req">*</span></strong><p>5 = каждая неделя ожидания стоит дорого</p><div class="seg" role="group" aria-label="Стоимость задержки"><button type="button" data-s="cod" data-n="1" aria-pressed="false">1</button><button type="button" data-s="cod" data-n="2" aria-pressed="true">2</button><button type="button" data-s="cod" data-n="3" aria-pressed="false">3</button><button type="button" data-s="cod" data-n="4" aria-pressed="false">4</button><button type="button" data-s="cod" data-n="5" aria-pressed="false">5</button></div></div><div class="sc"><strong>Жёсткий дедлайн <span class="req">*</span></strong><p>5 = контракт или регуляторика с близкой датой</p><div class="seg" role="group" aria-label="Жёсткий дедлайн"><button type="button" data-s="dl" data-n="1" aria-pressed="true">1</button><button type="button" data-s="dl" data-n="2" aria-pressed="false">2</button><button type="button" data-s="dl" data-n="3" aria-pressed="false">3</button><button type="button" data-s="dl" data-n="4" aria-pressed="false">4</button><button type="button" data-s="dl" data-n="5" aria-pressed="false">5</button></div></div><div class="sc"><strong>Конкурентное давление <span class="req">*</span></strong><p>5 = теряем из-за этого сделки</p><div class="seg" role="group" aria-label="Конкурентное давление"><button type="button" data-s="comp" data-n="1" aria-pressed="false">1</button><button type="button" data-s="comp" data-n="2" aria-pressed="true">2</button><button type="button" data-s="comp" data-n="3" aria-pressed="false">3</button><button type="button" data-s="comp" data-n="4" aria-pressed="false">4</button><button type="button" data-s="comp" data-n="5" aria-pressed="false">5</button></div></div><h3>Затраты</h3><div class="sc"><strong>Трудоёмкость <span class="req">*</span></strong><p>1 = несколько дней, 5 = несколько человеко-месяцев</p><div class="seg" role="group" aria-label="Трудоёмкость"><button type="button" data-s="eff" data-n="1" aria-pressed="true">1</button><button type="button" data-s="eff" data-n="2" aria-pressed="false">2</button><button type="button" data-s="eff" data-n="3" aria-pressed="false">3</button><button type="button" data-s="eff" data-n="4" aria-pressed="false">4</button><button type="button" data-s="eff" data-n="5" aria-pressed="false">5</button></div></div><div class="sc"><strong>Сложность и зависимости <span class="req">*</span></strong><p>5 = много команд, интеграций и блокеров</p><div class="seg" role="group" aria-label="Сложность и зависимости"><button type="button" data-s="dep" data-n="1" aria-pressed="true">1</button><button type="button" data-s="dep" data-n="2" aria-pressed="false">2</button><button type="button" data-s="dep" data-n="3" aria-pressed="false">3</button><button type="button" data-s="dep" data-n="4" aria-pressed="false">4</button><button type="button" data-s="dep" data-n="5" aria-pressed="false">5</button></div></div><div class="sc"><strong>Стоимость поддержки <span class="req">*</span></strong><p>5 = дорого поддерживать после релиза</p><div class="seg" role="group" aria-label="Стоимость поддержки"><button type="button" data-s="sup" data-n="1" aria-pressed="true">1</button><button type="button" data-s="sup" data-n="2" aria-pressed="false">2</button><button type="button" data-s="sup" data-n="3" aria-pressed="false">3</button><button type="button" data-s="sup" data-n="4" aria-pressed="false">4</button><button type="button" data-s="sup" data-n="5" aria-pressed="false">5</button></div></div><h3>Риски и неопределённость</h3><div class="sc"><strong>Уверенность в оценке <span class="req">*</span></strong><p>1 = гипотеза, 5 = есть данные и исследования</p><div class="seg" role="group" aria-label="Уверенность в оценке"><button type="button" data-s="conf" data-n="1" aria-pressed="false">1</button><button type="button" data-s="conf" data-n="2" aria-pressed="false">2</button><button type="button" data-s="conf" data-n="3" aria-pressed="false">3</button><button type="button" data-s="conf" data-n="4" aria-pressed="false">4</button><button type="button" data-s="conf" data-n="5" aria-pressed="true">5</button></div></div><div class="sc"><strong>Снижение риска <span class="req">*</span></strong><p>5 = закрывает серьёзный риск безопасности или стабильности</p><div class="seg" role="group" aria-label="Снижение риска"><button type="button" data-s="risk" data-n="1" aria-pressed="true">1</button><button type="button" data-s="risk" data-n="2" aria-pressed="false">2</button><button type="button" data-s="risk" data-n="3" aria-pressed="false">3</button><button type="button" data-s="risk" data-n="4" aria-pressed="false">4</button><button type="button" data-s="risk" data-n="5" aria-pressed="false">5</button></div></div><div class="sc"><strong>Открывает возможности <span class="req">*</span></strong><p>5 = без этого нельзя сделать другие важные вещи</p><div class="seg" role="group" aria-label="Открывает возможности"><button type="button" data-s="opp" data-n="1" aria-pressed="true">1</button><button type="button" data-s="opp" data-n="2" aria-pressed="false">2</button><button type="button" data-s="opp" data-n="3" aria-pressed="false">3</button><button type="button" data-s="opp" data-n="4" aria-pressed="false">4</button><button type="button" data-s="opp" data-n="5" aria-pressed="false">5</button></div></div></div>
+ <div class="foot"><div id="preview"><b>Балл 48.1</b> · место 1 из 6</div><button class="del" data-act="delt">Удалить</button><button data-act="close">Отмена</button><button class="pri" data-act="save">Сохранить</button></div></div></dialog>
+
+<script>
+const C=(id,group,name,type,weight,hint)=>({id,group,name,type,weight,hint,on:true});
+const DEF={name:"Очередь приоритетов",formula:"V * K / C * 20",
+criteria:[
+C("rev","Ценность для бизнеса","Влияние на выручку","benefit",5,"5 = прямой рост продаж, upsell или расширения"),
+C("ret","Ценность для бизнеса","Удержание клиентов","benefit",4,"5 = заметно снижает отток, влияет на NRR"),
+C("sav","Ценность для бизнеса","Экономия затрат","benefit",2,"5 = сильно разгружает поддержку и команду"),
+C("str","Ценность для бизнеса","Стратегическое соответствие","benefit",4,"5 = напрямую двигает OKR квартала"),
+C("rch","Ценность для пользователя","Охват (Reach)","benefit",4,"5 = затронет большинство клиентов"),
+C("pain","Ценность для пользователя","Сила проблемы","benefit",4,"1 = приятно иметь, 5 = критичный блокер"),
+C("freq","Ценность для пользователя","Частота спроса","benefit",2,"5 = просят постоянно и из разных источников"),
+C("seg","Ценность для пользователя","Значимость клиентов","benefit",3,"5 = за запросом крупная доля выручки"),
+C("cod","Срочность","Стоимость задержки","benefit",4,"5 = каждая неделя ожидания стоит дорого"),
+C("dl","Срочность","Жёсткий дедлайн","benefit",3,"5 = контракт или регуляторика с близкой датой"),
+C("comp","Срочность","Конкурентное давление","benefit",2,"5 = теряем из-за этого сделки"),
+C("eff","Затраты","Трудоёмкость","cost",5,"1 = несколько дней, 5 = несколько человеко-месяцев"),
+C("dep","Затраты","Сложность и зависимости","cost",3,"5 = много команд, интеграций и блокеров"),
+C("sup","Затраты","Стоимость поддержки","cost",2,"5 = дорого поддерживать после релиза"),
+C("conf","Риски и неопределённость","Уверенность в оценке","coef",3,"1 = гипотеза, 5 = есть данные и исследования"),
+C("risk","Риски и неопределённость","Снижение риска","benefit",3,"5 = закрывает серьёзный риск безопасности или стабильности"),
+C("opp","Риски и неопределённость","Открывает возможности","benefit",2,"5 = без этого нельзя сделать другие важные вещи")],
+bypass:[{id:"bug",name:"Критический баг"},{id:"sec",name:"Безопасность"},{id:"law",name:"Юридическое требование"}],
+statuses:[{id:"new",name:"Новая",done:false},{id:"wip",name:"В работе",done:false},{id:"done",name:"Готово",done:true}]};
+const TYPES={benefit:"Повышает (V)",cost:"Затраты (C)",coef:"Уверенность (K)"};
+let cfg=structuredClone(DEF),tasks=[],db=null,tab="queue",filter={q:"",st:"open"},fresh=null,draft=null,ready=false,stale=false;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const opt=(v,n,sel)=>`<option value="${esc(v)}"${v===sel?" selected":""}>${esc(n)}</option>`;
+function toast(m){const t=$("#toast");($("#dlg").open?$("#dlg"):document.body).appendChild(t);t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,3500)}
+
+/* safe formula parser: V K C numbers + - * / ^ ( ) */
+function compile(src){
+ const t=String(src).replace(/,/g,".").match(/\d+(\.\d+)?|[VKC]|[-+*\/^()]|\S/g)||[];let i=0;
+ const atom=()=>{const x=t[i++];
+  if(x==="("){const e=sum();if(t[i++]!==")")throw Error("не хватает «)»");return e}
+  if(x==="-"){const a=atom();return v=>-a(v)}
+  if(/^\d/.test(x||"")){const n=+x;return()=>n}
+  if(x==="V"||x==="K"||x==="C")return v=>v[x];
+  throw Error(x?`непонятный символ «${x}»`:"формула оборвана")};
+ const pow=()=>{const a=atom();if(t[i]==="^"){i++;const b=pow();return v=>a(v)**b(v)}return a};
+ const mul=()=>{let a=pow();while(t[i]==="*"||t[i]==="/"){const o=t[i++],l=a,r=pow();a=o==="*"?v=>l(v)*r(v):v=>l(v)/r(v)}return a};
+ const sum=()=>{let a=mul();while(t[i]==="+"||t[i]==="-"){const o=t[i++],l=a,r=mul();a=o==="+"?v=>l(v)+r(v):v=>l(v)-r(v)}return a};
+ const f=sum();if(i<t.length)throw Error(`лишнее: «${t[i]}»`);return f}
+function calc(task){
+ const act=cfg.criteria.filter(c=>c.on&&c.weight>0);let missing=0;
+ const avg=type=>{let s=0,w=0;for(const c of act.filter(c=>c.type===type)){let x=task.scores?.[c.id];if(!x){missing++;x=3}s+=x*c.weight;w+=+c.weight}return w?s/w:null};
+ const V=avg("benefit")??0,C_=avg("cost")??1,k=avg("coef"),K=k==null?1:k/5;
+ let score=0;try{score=compile(cfg.formula)({V,K,C:C_})}catch{}
+ return{V,K,C:C_,score:Number.isFinite(score)?score:0,missing}}
+const isDone=t=>!!cfg.statuses.find(s=>s.id===t.status)?.done;
+const bypass=t=>cfg.bypass.find(b=>b.id===t.bypass);
+const unrated=t=>cfg.criteria.filter(c=>c.on&&!t.scores?.[c.id]);
+const order=(a,b)=>(!!bypass(b)-!!bypass(a))||(b.r.score-a.r.score)||((a.created||0)-(b.created||0));
+function queue(list){return list.filter(t=>!isDone(t)).map(t=>({...t,r:calc(t)})).sort(order)}
+
+const EXAMPLES=[
+["ex1","Пример: SSO для корпоративных клиентов","new","","54253445434332434"],
+["ex2","Пример: экспорт отчётов в Excel","new","","23324343212111511"],
+["ex3","Пример: ошибка в расчёте счетов","wip","bug","45333524541221551"],
+["ex4","Пример: онбординг для новых пользователей","new","","35445432313322412"],
+["ex5","Пример: тёмная тема интерфейса","new","","12113132112212311"]];
+const EXIDS="rev ret sav str rch pain freq seg cod dl comp eff dep sup conf risk opp".split(" ");
+function examples(){return EXAMPLES.map(([id,title,status,bypass,v],n)=>({id,title,status,bypass,desc:"Демонстрационная задача, можно удалить",owner:"",due:"",created:n+1,scores:Object.fromEntries(cfg.criteria.map(c=>[c.id,+v[EXIDS.indexOf(c.id)]||3]))}))}
+/* storage */
+const LS="prio-v1";
+const local=()=>{try{localStorage.setItem(LS,JSON.stringify({cfg,tasks,v:2}))}catch{toast("Браузер не разрешил сохранить данные")}};
+const fail=()=>toast("Не удалось сохранить. Проверьте доступ и повторите.");
+const chains={};
+const write=(path,fn)=>chains[path]=(chains[path]||Promise.resolve()).then(fn).catch(fail);
+function saveCfg(){if(!ready)return;if(db){const d=structuredClone(cfg);write("cfg",()=>db.doc("config/main").set(d))}else local()}
+function saveTask(t){const i=tasks.findIndex(x=>x.id===t.id);i<0?tasks.push(t):tasks[i]=t;if(db){const{id,...d}=t;write(id,()=>db.doc("tasks/"+id).set(d))}else local()}
+function removeTask(id){tasks=tasks.filter(t=>t.id!==id);if(db)write(id,()=>db.doc("tasks/"+id).delete());else local()}
+async function boot(){
+ let store=null;try{store=await window.claude?.use("db")}catch{}
+ if(!store){let saved=null;try{saved=JSON.parse(localStorage.getItem(LS))}catch{}
+  if(saved){cfg={...cfg,...saved.cfg};tasks=saved.tasks||[]}
+  /* one-time cleanup: drop unrated tasks, add the five examples */
+  if(saved?.v!==2){tasks=tasks.filter(t=>!unrated(t).length);tasks.push(...examples().filter(x=>!tasks.some(t=>t.id===x.id)));local()}
+  ready=true;$("#sync").textContent="Данные сохраняются только в этом браузере";render();return}
+ db=store;let gotC=false,gotT=false;
+ const done=()=>{if(gotC&&gotT){ready=true;clearTimeout(timer);$("#sync").textContent="Изменения сохраняются автоматически, данные общие для всех с доступом"}refresh()};
+ const err=()=>{$("#sync").textContent="Нет связи с хранилищем. Обновите страницу."};
+ const timer=setTimeout(err,10000);
+ db.doc("config/main").onSnapshot(s=>{if(s.exists)cfg={...structuredClone(DEF),...structuredClone(s.data())};if(s.exists||!s.metadata?.fromCache)gotC=true;done()},err);
+ db.collection("tasks").onSnapshot(s=>{tasks=s.docs.map(d=>({...structuredClone(d.data()),id:d.id}));if(s.docs.length||!s.metadata?.fromCache)gotT=true;done()},err)}
+
+/* views */
+function refresh(){const a=document.activeElement;if(a&&a.matches("#view input,#view select,#view textarea,#sysname")){stale=true;return}render()}
+document.addEventListener("focusout",()=>setTimeout(()=>{if(stale){stale=false;refresh()}},0));
+function render(){
+ if(document.activeElement!==$("#sysname"))$("#sysname").value=cfg.name;
+ $("#add").disabled=!ready;
+ document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===tab));
+ if(tab==="queue"){
+  $("#view").innerHTML=`<div class="bar"><input id="q" placeholder="Поиск по названию или ответственному" value="${esc(filter.q)}">
+  <select id="st" aria-label="Статус">${opt("open","Активная очередь",filter.st)}${cfg.statuses.map(s=>opt(s.id,s.name,filter.st)).join("")}</select></div><div id="list"></div>`;
+  list()}
+ else if(tab==="crit")crit();else settings()}
+function list(){
+ const q=queue(tasks),rank=new Map(q.map((t,i)=>[t.id,i+1]));
+ let items=filter.st==="open"?q:tasks.filter(t=>t.status===filter.st).map(t=>({...t,r:calc(t)})).sort(order);
+ const s=filter.q.toLowerCase();if(s)items=items.filter(t=>(t.title+" "+(t.owner||"")).toLowerCase().includes(s));
+ const max=Math.max(1,...items.map(t=>t.r.score));
+ $("#list").innerHTML=items.length?items.map(t=>`<article class="row${bypass(t)?" hot":""}${t.id===fresh?" new":""}">
+ <div class="rank">${rank.get(t.id)??"✓"}</div>
+ <div><h3>${esc(t.title)}</h3><div class="meta">${bypass(t)?`<span class="tag">Вне очереди: ${esc(bypass(t).name)}</span>`:""}${t.owner?`<span>${esc(t.owner)}</span>`:""}${t.due?`<span>срок ${esc(t.due)}</span>`:""}${unrated(t).length?`<span class="req">не оценено критериев: ${unrated(t).length}. Откройте и заполните</span>`:""}</div></div>
+ <div class="score"><b>${t.r.score.toFixed(1)}</b><div class="meter"><i style="width:${Math.max(0,t.r.score/max*100)}%"></i></div><small>V ${t.r.V.toFixed(1)} · K ${t.r.K.toFixed(2)} · C ${t.r.C.toFixed(1)}</small></div>
+ <div class="acts"><select data-status="${esc(t.id)}" aria-label="Статус задачи">${cfg.statuses.map(x=>opt(x.id,x.name,t.status)).join("")}</select><button data-edit="${esc(t.id)}">Изменить</button></div></article>`).join("")
+ :`<div class="empty">${ready?"Здесь пока нет задач. Нажмите «Новая задача», оцените её, и она встанет в очередь.":"Загружаю задачи…"}</div>`}
+function crit(){
+ const groups=[...new Set(cfg.criteria.map(c=>c.group))];
+ $("#view").innerHTML=`<p class="hint">Включайте, переименовывайте и добавляйте критерии. Вес от 0 до 10 задаёт значимость внутри своего типа. Очередь пересчитывается сразу. Оценка задачи по каждому критерию ставится от 1 до 5.</p>
+ <datalist id="groups">${groups.map(g=>`<option value="${esc(g)}">`).join("")}</datalist>`+
+ groups.map(g=>`<section class="panel"><h2>${esc(g)}</h2><div class="crit head"><span>Вкл</span><span>Название</span><span>Подсказка для оценки</span><span>Тип</span><span>Группа</span><span>Вес</span><span></span></div>`+
+ cfg.criteria.filter(c=>c.group===g).map(c=>`<div class="crit" data-c="${esc(c.id)}">
+ <input type="checkbox" data-k="on" aria-label="Включён"${c.on?" checked":""}>
+ <input data-k="name" aria-label="Название" value="${esc(c.name)}">
+ <input data-k="hint" aria-label="Подсказка" value="${esc(c.hint)}">
+ <select data-k="type" aria-label="Тип">${Object.entries(TYPES).map(([v,n])=>opt(v,n,c.type)).join("")}</select>
+ <input data-k="group" aria-label="Группа" list="groups" value="${esc(c.group)}">
+ <input data-k="weight" aria-label="Вес" type="number" min="0" max="10" value="${+c.weight}">
+ <button class="del" data-delc="${esc(c.id)}">Удалить</button></div>`).join("")+`</section>`).join("")+
+ `<div class="acts"><button class="pri" data-act="addc">+ Добавить критерий</button><button data-act="reset">Вернуть стандартные критерии</button></div>`}
+function refList(key,title,hint){return`<section class="panel"><h2>${title}</h2><p class="hint">${hint}</p>`+cfg[key].map(x=>`<div class="line" data-ref="${key}" data-id="${esc(x.id)}"><input type="text" data-k="name" aria-label="Название" value="${esc(x.name)}">${key==="statuses"?`<label><input type="checkbox" data-k="done"${x.done?" checked":""}> убирает из очереди</label>`:""}<button class="del" data-delr>Удалить</button></div>`).join("")+`<button data-addr="${key}">+ Добавить</button></section>`}
+function settings(){
+ $("#view").innerHTML=`<section class="panel"><h2>Формула балла</h2><input id="formula" aria-label="Формула" value="${esc(cfg.formula)}"><div id="err"></div>
+ <p class="hint"><code>V</code> — взвешенная ценность и срочность (1–5). <code>C</code> — взвешенные затраты (1–5). <code>K</code> — уверенность (0,2–1). Доступны числа, <code>+ - * / ^</code> и скобки. Стандартная формула <code>V * K / C * 20</code> даёт максимум 100. Новую задачу нельзя добавить без оценки всех включённых критериев. Если вы добавите критерий позже, в старых задачах он считается как 3, пока его не заполнят.</p></section>`+
+ refList("bypass","Обход очереди","Задачи с такой пометкой стоят выше всех остальных.")+refList("statuses","Статусы задач","Отметьте статусы, при которых задача уходит из активной очереди.")}
+
+/* task panel */
+function openTask(id){
+ document.body.appendChild($("#toast"));
+ const t=tasks.find(x=>x.id===id);
+ draft=t?structuredClone(t):{id:uid(),title:"",desc:"",owner:"",due:"",status:cfg.statuses[0]?.id,bypass:"",scores:{},created:Date.now()};
+ draft.scores=draft.scores||{};
+ const act=cfg.criteria.filter(c=>c.on);
+ $("#dlg").innerHTML=`<div class="dbody"><h2 style="margin:0">${t?"Задача":"Новая задача"}</h2>
+ <label class="f">Название<input data-f="title" value="${esc(draft.title)}"></label>
+ <label class="f">Описание<textarea data-f="desc" rows="3">${esc(draft.desc)}</textarea></label>
+ <div class="two"><label class="f">Ответственный<input data-f="owner" value="${esc(draft.owner)}"></label><label class="f">Срок<input type="date" data-f="due" value="${esc(draft.due)}"></label>
+ <label class="f">Статус<select data-f="status">${cfg.statuses.map(x=>opt(x.id,x.name,draft.status)).join("")}</select></label>
+ <label class="f">Обход очереди<select data-f="bypass">${opt("","Нет",draft.bypass)}${cfg.bypass.map(x=>opt(x.id,x.name,draft.bypass)).join("")}</select></label></div>
+ <p class="hint">Оцените задачу по всем критериям <span class="req">*</span>. Без этого добавить её нельзя.</p>
+ <div>${[...new Set(act.map(c=>c.group))].map(g=>`<h3>${esc(g)}</h3>`+act.filter(c=>c.group===g).map(c=>`<div class="sc"><strong>${esc(c.name)} <span class="req">*</span></strong><p>${esc(c.hint)}</p><div class="seg" role="group" aria-label="${esc(c.name)}">${[1,2,3,4,5].map(n=>`<button type="button" data-s="${esc(c.id)}" data-n="${n}" aria-pressed="${draft.scores[c.id]===n}">${n}</button>`).join("")}</div></div>`).join("")).join("")}</div>
+ <div class="foot"><div id="preview"></div>${t?`<button class="del" data-act="delt">Удалить</button>`:""}<button data-act="close">Отмена</button><button class="pri" data-act="save">${t?"Сохранить":"Поставить в очередь"}</button></div></div>`;
+ preview();$("#dlg").showModal()}
+function position(){const q=queue([...tasks.filter(t=>t.id!==draft.id),draft]);return{i:q.findIndex(t=>t.id===draft.id)+1,n:q.length}}
+function preview(){const r=calc(draft),p=position();$("#preview").innerHTML=`<b>Балл ${r.score.toFixed(1)}</b> · ${p.i?`место ${p.i} из ${p.n}`:"вне активной очереди"}${unrated(draft).length?`<br><small class="req">осталось оценить: ${unrated(draft).length}</small>`:""}`}
+
+/* events */
+function arm(b){if(b.dataset.sure)return true;b.dataset.sure=1;const o=b.textContent;b.textContent="Точно?";setTimeout(()=>{delete b.dataset.sure;b.textContent=o},3000);return false}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.tab){tab=d.tab;render()}
+ else if(b.id==="add")openTask();
+ else if(d.edit)openTask(d.edit);
+ else if(d.s){const n=+d.n;draft.scores[d.s]===n?delete draft.scores[d.s]:draft.scores[d.s]=n;if(draft.scores[d.s])b.closest(".sc").classList.remove("miss");b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",draft.scores[d.s]===+x.dataset.n));preview()}
+ else if(d.act==="close")$("#dlg").close();
+ else if(d.act==="save"){if(!draft.title.trim()){toast("Введите название задачи");$("[data-f=title]").focus();return}
+  const miss=unrated(draft);if(miss.length){const els=miss.map(c=>$(`#dlg [data-s="${CSS.escape(c.id)}"]`)?.closest(".sc")).filter(Boolean);els.forEach(x=>x.classList.add("miss"));els[0]?.scrollIntoView({block:"center"});els[0]?.querySelector("button").focus({preventScroll:true});toast(`Задачу нельзя добавить. Не оценено критериев: ${miss.length}`);return}
+  saveTask(draft);fresh=draft.id;const p=position();$("#dlg").close();tab="queue";filter={q:"",st:"open"};render();toast(p.i?`Задача на месте ${p.i} из ${p.n}`:"Задача сохранена");$(".row.new")?.scrollIntoView({block:"nearest"})}
+ else if(d.act==="delt"){if(arm(b)){removeTask(draft.id);$("#dlg").close();render()}}
+ else if(!ready)return;
+ else if(d.act==="addc"){cfg.criteria.push(C(uid(),"Свои критерии","Новый критерий","benefit",3,"Что означает оценка 5"));saveCfg();render()}
+ else if(d.delc){if(arm(b)){cfg.criteria=cfg.criteria.filter(c=>c.id!==d.delc);saveCfg();render()}}
+ else if(d.act==="reset"){if(arm(b)){cfg.criteria=structuredClone(DEF.criteria);saveCfg();render()}}
+ else if(d.addr){cfg[d.addr].push({id:uid(),name:"Новый пункт",done:false});saveCfg();render()}
+ else if("delr"in d){const r=b.closest("[data-ref]"),k=r.dataset.ref;
+  if(k==="statuses"&&(cfg[k].length<2||tasks.some(t=>t.status===r.dataset.id))){toast("Сначала переведите задачи в другой статус. Последний статус удалить нельзя.");return}
+  if(arm(b)){cfg[k]=cfg[k].filter(x=>x.id!==r.dataset.id);saveCfg();render()}}
+});
+document.addEventListener("input",e=>{const x=e.target;
+ if(x.dataset.f){draft[x.dataset.f]=x.value;preview()}
+ else if(x.id==="q"){filter.q=x.value;list()}
+ else if(x.id==="formula"){try{compile(x.value);$("#err").textContent=""}catch(err){$("#err").textContent="Ошибка: "+err.message}}});
+document.addEventListener("change",e=>{const x=e.target,d=x.dataset;
+ if(x.id==="st"){filter.st=x.value;list();return}
+ if(d.status){const t=tasks.find(t=>t.id===d.status);if(t){saveTask({...t,status:x.value});x.blur();render()}return}
+ if(!ready||x.closest("#dlg"))return;
+ if(x.id==="sysname"){cfg.name=x.value.trim()||DEF.name;saveCfg();return}
+ if(x.id==="formula"){try{compile(x.value);cfg.formula=x.value;saveCfg();toast("Формула сохранена, очередь пересчитана")}catch{}return}
+ const cr=x.closest("[data-c]"),rf=x.closest("[data-ref]");
+ const obj=cr?cfg.criteria.find(c=>c.id===cr.dataset.c):rf?cfg[rf.dataset.ref].find(i=>i.id===rf.dataset.id):null;
+ if(!obj||!d.k)return;
+ obj[d.k]=x.type==="checkbox"?x.checked:d.k==="weight"?Math.min(10,Math.max(0,+x.value||0)):x.value;
+ saveCfg();if(d.k==="group"){x.blur();render()}});
+render();boot();
+</script>
+
+<div id="toast" role="status" hidden="">Задача на месте 1 из 6</div></body></html>
